@@ -10,14 +10,14 @@ output contains tokens or credential contents.
 
 | Command | Purpose |
 | --- | --- |
-| `handoff skill install "<repo>" --host <cursor\|codex\|claude>` | Project copy of this skill (git-excluded). `--user` (no repo) installs for every repo on this machine. |
+| `handoff skill install "<repo>" --host <cursor\|codex\|claude\|agy>` | Project copy of this skill (git-excluded). `--user` (no repo) installs for every repo on this machine. |
 | `handoff skill status "<repo>" --json` | Where the skill is installed (`kind: skill-status`). |
 | `handoff init "<repo>" --transport a2a --executor <p> --model "<id>" --mode <drive\|watch> [--reasoning-effort <e>] [--planner <host>] [--port <n>]` | Managed A2A setup. Re-running keeps everything; `--mode` alone changes only the run mode. |
 | `handoff init "<repo>" --transport legacy [--planner <host>]` | Legacy direct Claude (no `--mode`). |
 | `handoff models "<repo>" --provider <p> --json` | Model IDs the installed CLI reports (`kind: models`). |
 | `handoff server start\|status\|stop "<repo>" [--port <n>] [--json]` | The managed local Executor service. |
 
-`--reasoning-effort` is codex only. Cursor model IDs carry their own effort
+`--reasoning-effort` is codex only. Cursor and agy model IDs carry their own effort
 (for example a `-high` variant). Claude has no model listing: pass an
 explicit ID, which is recorded as unverified.
 
@@ -113,6 +113,6 @@ skillshare); handoff never modifies it.
 
 ## Environment
 
-`HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`, `HANDOFF_CURSOR_BIN` (provider
-CLIs), `HANDOFF_MODEL` (legacy model), `HANDOFF_POLL_INTERVAL` (watch
+`HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`, `HANDOFF_CURSOR_BIN`,
+`HANDOFF_AGY_BIN` (provider CLIs), `HANDOFF_MODEL` (legacy model), `HANDOFF_POLL_INTERVAL` (watch
 seconds), `HANDOFF_A2A_BIN` (A2A runtime). Preserve whatever is set.

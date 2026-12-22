@@ -242,7 +242,7 @@ def test_skill_setup_interview_never_silently_chooses() -> None:
     assert "--transport legacy" in setup and "only Claude as Executor" in setup and "HANDOFF_MODEL" in setup
     assert "Migrate to managed A2A (recommended)?" in setup
     # Provider, real model IDs, Codex-only effort, run mode, skill location.
-    assert "claude, codex, or cursor" in setup
+    assert "claude, codex, cursor, or agy" in setup
     assert 'handoff models "<repo>" --provider <p> --json' in setup and "explicit provider-native ID" in setup
     assert "Reasoning effort:** only for codex" in setup
     assert "drive =" in setup and "watch =" in setup and "the human chooses" in setup

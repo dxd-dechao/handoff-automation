@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 # CURSOR_* covers a Cursor Planner session that started or restarted the server.
-_STRIP_PREFIXES = ("ANTHROPIC_", "CLAUDE", "CURSOR_")
+_STRIP_PREFIXES = ("ANTHROPIC_", "CLAUDE", "CURSOR_", "AGY_")
 
 # The Executor must never run the Planner skill or the handoff CLI (recursive
 # dispatch). Denied per launch rather than in .claude/settings.local.json,

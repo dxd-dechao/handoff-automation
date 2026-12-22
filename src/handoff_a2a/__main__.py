@@ -56,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("models", "list models the installed provider CLI reports (handoff models)"),
         ("model", "show or change the Executor selection (handoff model)"),
         ("server", "start/status/stop the managed local service (handoff server)"),
-        ("planner", "launch an interactive Cursor Planner (handoff planner)"),
+        ("planner", "launch an interactive Cursor or Antigravity Planner (handoff planner)"),
         ("mode", "show or set the run mode, drive or watch (handoff mode)"),
         ("skill", "install or inspect the Planner skill (handoff skill)"),
     ):

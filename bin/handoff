@@ -32,7 +32,7 @@ usage() {
 usage: handoff <subcommand> [repo-path] [options]     (repo-path defaults to $PWD)
 
 Start here (one-time bootstrap, then talk to your Planner agent):
-  handoff skill install <repo> --host <cursor|codex|claude>     (or: --host <h> --user, no repo)
+  handoff skill install <repo> --host <cursor|codex|claude|agy>     (or: --host <h> --user, no repo)
             makes the handoff-cli skill available to your Planner chat. Then say
             "/handoff-cli set up handoff in this repo": the skill asks for the
             Executor provider/model and the run mode (drive or watch), proposes
@@ -43,8 +43,8 @@ Manual / scripted reference (the skill uses these; see docs/guides/cli-setup-and
 
 setup
   init      set up a repo. On a terminal it asks (Enter = managed A2A); scripted:
-              handoff init <repo> --transport a2a --executor <claude|codex|cursor> \
-                  --model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude>] \
+              handoff init <repo> --transport a2a --executor <claude|codex|cursor|agy> \
+                  --model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude|agy>] \
                   [--reasoning-effort <e>] [--port <n>]
               handoff init <repo> --transport legacy     (Python-free direct Claude)
             Generates every JSON/token/skill file; re-running preserves them.
@@ -55,7 +55,7 @@ setup
             handoff model <repo> --provider <name> --model "<id>" [--after-current]
             handoff model <repo> --cancel-pending
   mode      handoff mode <repo> [drive|watch] [--json]: show or set the run mode (managed A2A)
-  planner   handoff planner <repo> --provider cursor --model "<id>": interactive Cursor Planner
+  planner   handoff planner <repo> --provider <cursor|agy> --model "<id>": interactive Planner
   permissions  merge the Claude executor allowlist into .claude/settings.local.json
 
 workflow
@@ -1395,9 +1395,9 @@ ensure_excludes() {
 skill_dir_for() {
   case "$1" in
     cursor) echo ".cursor/skills/handoff-cli" ;;
-    codex) echo ".agents/skills/handoff-cli" ;;
+    codex|agy) echo ".agents/skills/handoff-cli" ;;
     claude) echo ".claude/skills/handoff-cli" ;;
-    *) die "unknown Planner host '$1' (cursor, codex, or claude)" ;;
+    *) die "unknown Planner host '$1' (cursor, codex, claude, or agy)" ;;
   esac
 }
 
@@ -1434,7 +1434,7 @@ cmd_skill() {
 }
 
 legacy_mode_hint() {
-  echo "handoff init \"$1\" --transport a2a --executor <claude|codex|cursor> --model \"<model-id>\" --mode <drive|watch>"
+  echo "handoff init \"$1\" --transport a2a --executor <claude|codex|cursor|agy> --model \"<model-id>\" --mode <drive|watch>"
 }
 
 # Run mode is managed-A2A configuration. The legacy answer is Python-free.
@@ -1493,10 +1493,10 @@ init_choices_hint() {
   local repo="$1"
   cat >&2 <<EOF
 handoff: choose how to set up $repo (no terminal to ask on):
-  handoff init "$repo" --transport a2a --executor <claude|codex|cursor> --model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude>]
+  handoff init "$repo" --transport a2a --executor <claude|codex|cursor|agy> --model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude|agy>]
   handoff init "$repo" --transport legacy
-or let your Planner agent ask you: handoff skill install "$repo" --host <cursor|codex|claude>, then /handoff-cli set up handoff
-list model IDs first: handoff models "$repo" --provider <claude|codex|cursor>
+or let your Planner agent ask you: handoff skill install "$repo" --host <cursor|codex|claude|agy>, then /handoff-cli set up handoff
+list model IDs first: handoff models "$repo" --provider <claude|codex|cursor|agy>
 nothing was changed
 EOF
 }
@@ -1693,7 +1693,7 @@ cmd_init() {
   local given="${repo:-$PWD}"
   repo="$(cd "$given" 2>/dev/null && pwd)" || die "no such directory: $given"
   repo="$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" || die "not a git repository: $repo"
-  case "$planner" in "" | cursor | codex | claude | none) ;; *) die "unknown --planner '$planner' (cursor, codex, claude, or none)" ;; esac
+  case "$planner" in "" | cursor | codex | claude | agy | none) ;; *) die "unknown --planner '$planner' (cursor, codex, claude, agy, or none)" ;; esac
   case "$mode" in "" | drive | watch) ;; *) die "unknown --mode '$mode' (drive or watch)" ;; esac
   if git -C "$repo" ls-files --error-unmatch .handoff-config.json >/dev/null 2>&1; then
     die ".handoff-config.json is already tracked; refuse to treat secrets as git-excluded"

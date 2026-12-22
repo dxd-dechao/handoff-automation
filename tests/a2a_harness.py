@@ -13,17 +13,19 @@ import uvicorn
 
 from handoff_a2a.contracts import CODING_TASK_PROFILE, snapshot_sha256
 from handoff_a2a.server import ServerConfig, create_app
-from handoff_a2a.adapters import ClaudeAdapterConfig, CodexAdapterConfig, CursorAdapterConfig
+from handoff_a2a.adapters import AgyAdapterConfig, ClaudeAdapterConfig, CodexAdapterConfig, CursorAdapterConfig
 
-PROVIDERS = ("claude", "codex", "cursor")
+PROVIDERS = ("claude", "codex", "cursor", "agy")
+DISPLAY_NAMES = {"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "agy": "Antigravity"}
 
 FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import json, os, pathlib, re, subprocess, sys, time
 
 # Invoked as `codex exec --json ... --cd <workspace> <prompt>`, as
 # `claude -p <prompt> ... --output-format json`, or as
-# `cursor-agent --print --output-format stream-json ... --workspace <ws> <prompt>`;
-# emit the matching format. Discovery commands (version/status/models) answer
+# `cursor-agent --print --output-format stream-json ... --workspace <ws> <prompt>`,
+# or as `agy --print --output-format stream-json ... --settings <json> <prompt>`
+# (cwd is the workspace); emit the matching format. Discovery commands (version/status/models) answer
 # without touching any workspace.
 ARGS = sys.argv[1:]
 AUTH_OK = os.environ.get("FAKE_PROVIDER_AUTH", "ok") == "ok"
@@ -33,6 +35,17 @@ if ARGS and ARGS[0] in ("--version", "-v"):
     sys.exit(0)
 if ARGS[:2] == ["debug", "models"]:
     print(json.dumps({"models": [{"slug": m, "display_name": m.upper()} for m in FAKE_MODELS]}))
+    sys.exit(0)
+AGY_NAME = pathlib.Path(sys.argv[0]).name == "fake-agy"
+if AGY_NAME and ARGS[:2] == ["login", "--status"]:
+    print("Signed in as fake@example.invalid (Google OAuth)." if AUTH_OK else "Not signed in.")
+    sys.exit(0 if AUTH_OK else 1)
+if AGY_NAME and ARGS and ARGS[0] == "models":
+    if not AUTH_OK:
+        print("authentication required", file=sys.stderr)
+        sys.exit(1)
+    for m in FAKE_MODELS:
+        print(f"{m}\t{m.replace('-', ' ').title()}")
     sys.exit(0)
 if ARGS and ARGS[0] in ("status", "whoami"):
     print("\u2713 Logged in as fake@example.invalid" if AUTH_OK else "Not logged in")
@@ -53,6 +66,7 @@ if ARGS and ARGS[0] not in ("exec", "-p", "--print") and "--print" not in ARGS a
     sys.exit(0)
 CODEX = len(sys.argv) > 1 and sys.argv[1] == "exec"
 CURSOR = "--print" in ARGS and "--workspace" in ARGS
+AGY = "--print" in ARGS and "--settings" in ARGS
 if CODEX:
     os.chdir(sys.argv[sys.argv.index("--cd") + 1])
 if CURSOR:
@@ -70,12 +84,22 @@ if CURSOR:
         "planner_skill_present": (root / ".cursor" / "skills" / "handoff-cli" / "SKILL.md").is_file(),
         "model": ARGS[ARGS.index("--model") + 1],
     }), encoding="utf-8")
+if AGY:
+    rules = sorted((root / ".agents" / "rules").glob("handoff-executor-*.md")) if (root / ".agents" / "rules").is_dir() else []
+    (root / "DELIVERY_PROBE").write_text(json.dumps({
+        "rules": [r.name for r in rules],
+        "rule_has_handoff": bool(rules) and (root / "HANDOFF.md").read_text(encoding="utf-8") in rules[0].read_text(encoding="utf-8"),
+        "config": json.loads(ARGS[ARGS.index("--settings") + 1]),
+        "planner_skill_present": (root / ".agents" / "skills" / "handoff-cli" / "SKILL.md").is_file(),
+        "model": ARGS[ARGS.index("--model") + 1],
+    }), encoding="utf-8")
 launches = root / "WORKER_LAUNCHES"
 launches.write_text(str(int(launches.read_text(encoding="utf-8") or "0") + 1 if launches.is_file() else 1) + "\n", encoding="utf-8")
 (root / "WORKER_STARTED").write_text("started\n", encoding="utf-8")
 leaked = [
     k for k in os.environ
-    if k.startswith(("ANTHROPIC_", "CLAUDE", "OPENAI_")) or k in ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN")
+    if k.startswith(("ANTHROPIC_", "CLAUDE", "OPENAI_", "AGY_")) or k in ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN")
+    or (AGY and k.startswith("GEMINI_"))
     or (k.startswith("CURSOR_") and k != "CURSOR_CONFIG_DIR")
 ]
 (root / "AUTH_PROBE").write_text("\n".join(leaked), encoding="utf-8")
@@ -169,7 +193,25 @@ def cursor_events(text, is_error=False, usage=None):
     for event in events:
         sys.stdout.write(json.dumps(event) + "\n")
 
+def agy_events(text, is_error=False, usage=None):
+    model = ARGS[ARGS.index("--model") + 1]
+    events = [
+        {"event": "init", "conversation_id": "fake-conversation", "init": {"cwd": str(root), "tools": [], "permission_mode": "accept-edits", "model": model}},
+        {"event": "step_update", "conversation_id": "fake-conversation", "step_index": 0, "state": "DONE", "step_type": "text", "text_delta": text},
+    ]
+    result = {"conversation_id": "fake-conversation", "status": "ERROR" if is_error else "SUCCESS", "response": text, "duration_seconds": 0.01, "num_turns": 1}
+    if is_error:
+        result["error"] = text
+    if usage is not False:
+        result["usage"] = usage or {"input_tokens": 1, "output_tokens": 2, "thinking_tokens": 0, "cache_read_tokens": 0, "total_tokens": 3}
+    events.append({"event": "result", "conversation_id": "fake-conversation", "result": result})
+    for event in events:
+        sys.stdout.write(json.dumps(event) + "\n")
+
 def result_json(**overrides):
+    if AGY:
+        agy_events(overrides.get("result", "fake worker done"), overrides.get("is_error", False))
+        return
     if CODEX:
         codex_events(overrides.get("result", "fake worker done"), overrides.get("is_error", False))
         return
@@ -221,6 +263,9 @@ if mode == "cost_missing":
         sys.exit(0)
     if CURSOR:
         cursor_events("ok", usage={"inputTokens": 4, "outputTokens": 5})
+        sys.exit(0)
+    if AGY:
+        agy_events("ok", usage={"input_tokens": 4, "output_tokens": 5})
         sys.exit(0)
     payload = {
         "type": "result",
@@ -458,6 +503,7 @@ def make_server_config(
         claude=ClaudeAdapterConfig(binary=str(fake_claude), model="fake-model") if provider == "claude" else None,
         codex=CodexAdapterConfig(binary=str(fake_claude), model="fake-model") if provider == "codex" else None,
         cursor=CursorAdapterConfig(binary=str(fake_claude), model="fake-model") if provider == "cursor" else None,
+        agy=AgyAdapterConfig(binary=str(fake_claude), model="fake-model") if provider == "agy" else None,
         public_base_url=f"http://127.0.0.1:{port}",
         credential="test-token",
         state_db=state_db or (evidence / "state.sqlite"),
@@ -563,7 +609,7 @@ def managed_env(root: Path, extra: dict[str, str] | None = None) -> dict[str, st
 
     env = os.environ.copy()
     for key in list(env):
-        if key.startswith(("ANTHROPIC_", "CURSOR_", "OPENAI_")):
+        if key.startswith(("ANTHROPIC_", "CURSOR_", "OPENAI_", "AGY_", "GEMINI_")):
             del env[key]
     env["HANDOFF_A2A_BIN"] = str(a2a_wrapper(root))
     for provider in PROVIDERS:

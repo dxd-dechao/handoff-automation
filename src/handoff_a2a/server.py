@@ -52,6 +52,7 @@ from starlette.routing import Route
 from handoff_a2a.adapters import (
     PROVIDER_NAMES,
     AdapterConfig,
+    AgyAdapterConfig,
     ClaudeAdapterConfig,
     CodexAdapterConfig,
     CursorAdapterConfig,
@@ -154,6 +155,7 @@ class ServerConfig:
     cancel_grace_s: float = 5.0
     codex: CodexAdapterConfig | None = None
     cursor: CursorAdapterConfig | None = None
+    agy: AgyAdapterConfig | None = None
     # Managed configurations number each Executor selection; the Agent Card
     # advertises it so clients can verify which selection a server is running.
     config_generation: int | None = None
@@ -163,13 +165,13 @@ class ServerConfig:
 
     def executor(self) -> AdapterConfig:
         """Exactly one adapter per server process; a model change restarts the server."""
-        configured = [c for c in (self.claude, self.codex, self.cursor) if c is not None]
+        configured = [c for c in (self.claude, self.codex, self.cursor, self.agy) if c is not None]
         if len(configured) != 1:
-            raise ValueError("configure exactly one executor adapter: claude, codex, or cursor")
+            raise ValueError("configure exactly one executor adapter: claude, codex, cursor, or agy")
         return configured[0]
 
     def executor_name(self) -> str:
-        return {ClaudeAdapterConfig: "claude", CodexAdapterConfig: "codex", CursorAdapterConfig: "cursor"}[
+        return {ClaudeAdapterConfig: "claude", CodexAdapterConfig: "codex", CursorAdapterConfig: "cursor", AgyAdapterConfig: "agy"}[
             type(self.executor())
         ]
 
@@ -203,10 +205,11 @@ def load_server_config(path: Path) -> ServerConfig:
         raise ValueError("port must be an integer 1-65535")
     present = [name for name in PROVIDER_NAMES if raw.get(name) is not None]
     if len(present) != 1:
-        raise ValueError("configure exactly one executor adapter: claude, codex, or cursor")
+        raise ValueError("configure exactly one executor adapter: claude, codex, cursor, or agy")
     claude_config: ClaudeAdapterConfig | None = None
     codex_config: CodexAdapterConfig | None = None
     cursor_config: CursorAdapterConfig | None = None
+    agy_config: AgyAdapterConfig | None = None
     name = present[0]
     block = raw[name]
     if not isinstance(block, dict):
@@ -222,6 +225,8 @@ def load_server_config(path: Path) -> ServerConfig:
         if effort is not None and (not isinstance(effort, str) or not effort.strip()):
             raise ValueError("codex.reasoning_effort must be a non-empty string")
         codex_config = CodexAdapterConfig(binary=binary, model=model, reasoning_effort=effort)
+    elif name == "agy":
+        agy_config = AgyAdapterConfig(binary=binary, model=model)
     else:
         key_file = block.get("api_key_file")
         if key_file is not None and (not isinstance(key_file, str) or not key_file.strip()):
@@ -261,6 +266,7 @@ def load_server_config(path: Path) -> ServerConfig:
         claude=claude_config,
         codex=codex_config,
         cursor=cursor_config,
+        agy=agy_config,
         config_generation=generation,
         public_base_url=public,
         credential=credential,

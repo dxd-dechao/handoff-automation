@@ -20,8 +20,8 @@ export PATH="$HOME/Documents/GitHub/handoff-automation/bin:$PATH"
 `PATH`, then this checkout's `.venv/bin/handoff-a2a`. If none exists it prints
 the `uv sync` command above; it never downloads anything itself. Provider
 CLIs are found on `PATH` or through `HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`,
-`HANDOFF_CURSOR_BIN`. Logins stay yours: `claude /login`, `codex login`,
-`cursor-agent login` for the Executor account.
+`HANDOFF_CURSOR_BIN`, `HANDOFF_AGY_BIN`. Logins stay yours: `claude /login`,
+`codex login`, `cursor-agent login`, `agy login` for the Executor account.
 
 ### Planner skill
 
@@ -29,6 +29,7 @@ CLIs are found on `PATH` or through `HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`,
 handoff skill install "/path/to/project" --host cursor      # .cursor/skills/handoff-cli
 handoff skill install "/path/to/project" --host codex       # .agents/skills/handoff-cli
 handoff skill install "/path/to/project" --host claude      # .claude/skills/handoff-cli
+handoff skill install "/path/to/project" --host agy         # .agents/skills/handoff-cli (same copy as codex)
 handoff skill install --host cursor --user                   # ~/.cursor/skills/handoff-cli (every repo)
 handoff skill status "/path/to/project" --json
 ```
@@ -38,8 +39,8 @@ code fingerprints. Untracked Python bytecode (a `__pycache__` directory, or a
 file ending in `.pyc` or `.pyo`) is also ignored, whether or not the
 repository gitignores it. A committed `.pyc` still counts. A user install
 (`--user`, never a default) writes nothing
-into any repository: `~/.cursor/skills`, `~/.agents/skills` (Codex), or
-`~/.claude/skills`. Claude Code documents `~/.claude/skills`; with
+into any repository: `~/.cursor/skills`, `~/.agents/skills` (Codex),
+`~/.gemini/config/skills` (Antigravity), or `~/.claude/skills`. Claude Code documents `~/.claude/skills`; with
 `CLAUDE_CONFIG_DIR` pointing elsewhere the folder it reads is not verified,
 so `--user --host claude` is refused there. Install per project instead.
 
@@ -60,7 +61,7 @@ A copy is `stale` when it is `outdated`, or `elsewhere` with content that differ
 
 A location is `unknown` when reading it raises an `OSError` (permission denied, or any other error). `handoff status`, `handoff skill status`, and `init` keep working. The location is not treated as a copy and not treated as absent. `status --json` lists the paths in `planner_skill.unknown` (empty when every location could be read) and, only when that list is not empty, prints one `skill:` line: `could not read <paths> (permission denied); stale check skipped`. `skill status` prints `unknown (<detail>)` and exits 0. `init` adds one next-step line, `could not read <path>; the skill check skipped it`, and still reports install or availability from the locations it could read. Installing into an `unknown` location is refused (`cannot read <path> (<strerror>); not installing`) and writes nothing. `init --planner` still finishes, with that refusal as a warning. Handoff does not change the folder's permissions.
 
-`handoff init --planner <cursor|codex|claude>` uses the same installer.
+`handoff init --planner <cursor|codex|claude|agy>` uses the same installer.
 Without the A2A runtime, legacy `init --planner` makes a fresh copy only.
 
 ## 2. See which models exist
@@ -69,6 +70,7 @@ Without the A2A runtime, legacy `init --planner` makes a fresh copy only.
 handoff models "/path/to/project" --provider cursor
 handoff models "/path/to/project" --provider codex
 handoff models "/path/to/project" --provider claude
+handoff models "/path/to/project" --provider agy
 handoff models "/path/to/project" --provider cursor --json
 ```
 
@@ -76,6 +78,7 @@ handoff models "/path/to/project" --provider cursor --json
 |---|---|---|
 | cursor | `cursor-agent models` (requires login) | Models this account can use from the CLI, including Grok IDs such as `grok-4.7-high` when the account exposes them. The editor's model picker is not evidence of CLI access. |
 | codex | `codex debug models` | The installed CLI's catalog, not account entitlement. An ID outside it is accepted as *unverified*; a rejection shows up as a provider error on the run. |
+| agy | `agy models` (requires `agy login`) | Models this account can use from the Antigravity CLI (`id<TAB>name` lines). IDs carry their own effort, such as `gemini-4-neon-high`. |
 | claude | none | The Claude CLI has no enumeration. Any explicit provider-native ID is accepted as *unverified*. |
 
 No list is hardcoded, and no model is ever substituted for another.
@@ -89,7 +92,7 @@ On a terminal, `handoff init "/path/to/project"` asks for:
 2. Executor provider;
 3. Executor model (it shows the provider's own list; type an ID or a list number);
 4. run mode (`drive` or `watch`, see [Run mode](#run-mode-drive-or-watch));
-5. Planner skill host (`cursor`, `codex`, `claude`, or `none`).
+5. Planner skill host (`cursor`, `codex`, `claude`, `agy`, or `none`).
 
 Defaulting the transport never defaults a paid model: the provider and model
 are always your explicit choice.
@@ -324,6 +327,10 @@ without `--json` is unchanged apart from the `skill:` line described above.
   `cursor-agent --model <id> --workspace <repo>` session. Type `/handoff-cli`
   there. The launcher never approves, dispatches, or reads the session's exit
   as approval. Add `--print-command` to see the command without starting it.
+- **Antigravity CLI:** `handoff planner "/path/to/project" --provider agy --model "<id>"`
+  checks the model against `agy models` and opens an interactive
+  `agy --model <id>` session in the repository (the skill is read from
+  `.agents/skills/handoff-cli`). Type `/handoff-cli` there.
 - The Planner's model is chosen in its own host and never changes the
   Executor selection or a running task.
 
@@ -402,6 +409,7 @@ the same history rules.
 | `preflight: blocked` | apply each listed fix, then `handoff preflight` again |
 | `workspace code does not match the last recorded post-run snapshot` | restore that snapshot, or revise Current Task and `handoff approve` to record the current workspace as the new baseline. Untracked `.pyc` files are not part of a new snapshot |
 | `Cursor CLI is not logged in for the Executor` | `cursor-agent login` (Executor account), then retry |
+| `Antigravity CLI is not signed in for the Executor` | `agy login` (Executor account), then retry |
 | `this repository has no CLI-managed A2A service` | `handoff init "<repo>" --transport a2a --executor ... --model ...` (explicit migration) |
 | `run mode is drive: ... handoff watch does not start` | `handoff mode "<repo>" watch`, or let the Planner drive |
 | `a handoff watch is already running for this repository` | keep the running watcher, or stop it first |
@@ -435,6 +443,36 @@ the same history rules.
   confirms Cursor loads it (see the evidence).
 - Cursor reports no price; `cost_usd` stays `null`.
 
+## 8b. Antigravity (agy) Executor details and limits
+
+- The adapter runs `agy --print --output-format stream-json --model <id>
+  --settings <json> --sandbox --mode accept-edits --disable-slash-commands
+  "execute the handoff"` in the repository. The inline `--settings` apply to
+  that session only and are never saved; your
+  `~/.gemini/antigravity-cli/settings.json` is not changed. They set
+  `toolPermission: always-proceed` (a headless run cannot answer prompts),
+  turn the terminal sandbox on, keep file access inside the workspace, turn
+  off AI-credit overage, and add deny rules for `git push/merge/remote`, `gh`,
+  `handoff`, `handoff-a2a`, nested agents (`agy`, `claude`, `codex`,
+  `cursor-agent`), web reads and calls, MCP tools, `.git/config`,
+  `.git/hooks`, and the workflow's own state. Deny rules apply in every mode.
+  What actually stops a push or PR is the sandbox, whose terminal commands
+  have no network access.
+- The HANDOFF snapshot reaches agy as a temporary always-on rule
+  `.agents/rules/handoff-executor-<execution_id>.md` (git-excluded, removed
+  when the worker stops), alongside GEMINI.md, AGENTS.md and existing rules.
+- Inherited `GEMINI_*`, `GOOGLE_API_KEY`, `AGY_*` and other providers' keys
+  are stripped, so the run bills the stored `agy login` account. Every other
+  adapter strips `AGY_*` too.
+- User-level content agy loads from `~/.gemini/config/` (skills, rules,
+  hooks) is not isolated, and no setting turns it off. The delivery rule
+  states the Executor role, and the deny rules stop recursive `handoff`
+  dispatch.
+- agy reports token usage but no price; `cost_usd` stays `null`.
+- **Not yet live-checked.** The adapter follows agy 1.6.1's documentation;
+  rule loading, deny matching and the exact result-event shape have not been
+  confirmed with a real model call.
+
 ## 9. Executor isolation from the Planner skill
 
 The Planner skill may sit in any project skill folder and in user folders.
@@ -452,3 +490,6 @@ dispatch). Each adapter enforces this per run:
 - **Cursor** loads project and user skills (`.cursor`, `.agents`, `.claude`
   skill folders and their `~` equivalents), so it relies on its per-run deny
   rules for `handoff`, `handoff-a2a`, and nested agents (section 8).
+- **Antigravity** loads `.agents/skills` and `~/.gemini/config/skills` and
+  cannot turn them off per run, so it relies the same way on its per-run deny
+  rules (section 8b).

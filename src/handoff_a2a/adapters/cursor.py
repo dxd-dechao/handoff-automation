@@ -46,7 +46,7 @@ from handoff_a2a.contracts import Usage
 
 # Inherited Cursor selectors/keys (including a Planner session's own
 # CURSOR_* environment) and other providers' credentials never reach the child.
-_STRIP_PREFIXES = ("CURSOR_", "ANTHROPIC_", "CLAUDE", "OPENAI_", "AZURE_OPENAI_")
+_STRIP_PREFIXES = ("CURSOR_", "ANTHROPIC_", "CLAUDE", "OPENAI_", "AZURE_OPENAI_", "AGY_")
 _STRIP_NAMES = ("CODEX_API_KEY", "CODEX_ACCESS_TOKEN")
 
 RULES_DIR = ".cursor/rules"
