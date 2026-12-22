@@ -26,7 +26,7 @@ from a2a_harness import (
     write_handoff,
 )
 from handoff_a2a.processes import LIVENESS_DEAD, LIVENESS_UNKNOWN, process_liveness
-from handoff_a2a.providers import failure_kind
+from handoff_a2a.providers import failure_kind, parse_cursor_models
 from handoff_a2a.service import PROBE_NOT_PERMITTED, ServiceState
 from handoff_a2a.workflow import load_workflow, save_workflow
 from handoff_a2a.workspace import GitWorkspace, approved_plan_hash, parse_handoff
@@ -926,3 +926,13 @@ def test_bad_headings_are_rejected_and_the_delivery_is_saved(tmp_path: Path) -> 
         reason="older server",
     )
     assert recorded["delivered_handoff"] is None
+
+
+def test_cursor_models_parses_old_and_bullet_formats() -> None:
+    old = "Available models\n\nfake-model - Fake Model (current, default)\ngpt-5 - GPT-5\n"
+    assert [(m.id, m.name) for m in parse_cursor_models(old)] == [("fake-model", "Fake Model"), ("gpt-5", "GPT-5")]
+    new = (
+        "You are logged in with cursor.com.\n\nDefault model: grok-4.7\n\nAvailable models:\n"
+        "  - default\n  * grok-4.7 (default)\n  - grok-4.6\n  - claude-opus-5-5\n"
+    )
+    assert [m.id for m in parse_cursor_models(new)] == ["default", "grok-4.7", "grok-4.6", "claude-opus-5-5"]
