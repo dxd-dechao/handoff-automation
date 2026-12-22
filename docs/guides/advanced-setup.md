@@ -20,7 +20,7 @@ The `handoff-cli` skill runs the same `init` when you decline managed A2A in
 its setup interview. The Planner runs separately in its own host. Legacy has
 no saved run mode (`handoff mode` explains how to migrate); the Planner
 follows drive or watch for the conversation, and watch means running
-`handoff watch "/path/to/project"` yourself. To use Codex or Cursor as the
+`handoff watch "/path/to/project"` yourself. To use Codex, Cursor or Antigravity as the
 Executor, use managed A2A setup instead.
 
 Initialization copies the handoff template only if it is absent and adds
@@ -120,7 +120,7 @@ Manually configured example (placeholders only; never commit secrets):
 Relative `credential_file` paths resolve against the target repo. Invalid or
 unknown transport fails; it does not fall back to legacy. For a manual
 endpoint, configure the provider binary and model in the server config. `HANDOFF_MODEL` applies to legacy only; managed setup also supports
-`HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`, and `HANDOFF_CURSOR_BIN`.
+`HANDOFF_CLAUDE_BIN`, `HANDOFF_CODEX_BIN`, `HANDOFF_CURSOR_BIN`, and `HANDOFF_AGY_BIN`.
 Point `HANDOFF_A2A_BIN` at the `handoff-a2a` executable if it is not on
 `PATH`. Start the manually configured server yourself:
 
@@ -169,6 +169,18 @@ in managed repos) supplies `host`, `port`, `workspace_id`, `workspace_path`,
   (always applied, alongside AGENTS.md and existing rules; removed once the
   worker stops). The model Cursor reports is recorded next to the requested
   one. Cursor reports no price, so `cost_usd` stays `null`.
+- `"agy": {"binary": "agy", "model": "..."}` runs `agy --print
+  --output-format stream-json --model <id> --settings <json> --sandbox --mode
+  accept-edits --disable-slash-commands "execute the handoff"` in the repo.
+  The inline per-session settings (never saved) deny `git push/merge/remote`,
+  `gh`, the `handoff` CLI, nested agents, web and MCP tools, and the
+  workflow's own state, and the sandbox gives terminal commands no network.
+  The stored `agy login` is used; inherited `GEMINI_*`, `GOOGLE_API_KEY`,
+  `AGY_*` and other providers' credentials are stripped. The validated
+  snapshot is delivered as a temporary, git-excluded
+  `.agents/rules/handoff-executor-<execution_id>.md` (always on; removed once
+  the worker stops). agy reports no price, so `cost_usd` stays `null`. Not yet
+  confirmed with a live model call.
 
 In a managed repo, `handoff model` replaces the Executor: it restarts the
 one owned server on the same port and database with the next

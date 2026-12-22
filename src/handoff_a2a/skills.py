@@ -18,9 +18,12 @@ Project locations (the host's documented project skill folder):
   cursor  .cursor/skills/handoff-cli    https://cursor.com/docs/skills
   codex   .agents/skills/handoff-cli    verified with `codex debug prompt-input` (A4)
   claude  .claude/skills/handoff-cli    https://code.claude.com/docs/en/skills
+  agy     .agents/skills/handoff-cli    agy-customizations docs (bundled with agy 1.6.1);
+                                        the same folder as codex, so one copy serves both
 
 User locations (`--user`, only when explicitly requested) are the host's
-documented user folder under $HOME. Claude Code documents ~/.claude/skills;
+documented user folder under $HOME (agy: its global customization root,
+~/.gemini/config/skills). Claude Code documents ~/.claude/skills;
 whether a relocated CLAUDE_CONFIG_DIR reads another folder is not documented,
 so `--user --host claude` is refused while CLAUDE_CONFIG_DIR points elsewhere.
 A user install writes nothing into any repository.
@@ -42,17 +45,19 @@ from typing import Any, Mapping
 
 from handoff_a2a.processes import permission_denied
 
-HOSTS = ("cursor", "codex", "claude")
+HOSTS = ("cursor", "codex", "claude", "agy")
 SKILL_NAME = "handoff-cli"
 PROJECT_DIRS = {
     "cursor": ".cursor/skills/handoff-cli",
     "codex": ".agents/skills/handoff-cli",
     "claude": ".claude/skills/handoff-cli",
+    "agy": ".agents/skills/handoff-cli",
 }
 USER_DIRS = {
     "cursor": ".cursor/skills",
     "codex": ".agents/skills",
     "claude": ".claude/skills",
+    "agy": ".gemini/config/skills",
 }
 MARKER_NAME = ".handoff-skill.json"
 MARKER_SCHEMA = "urn:handoff-automation:planner-skill:v1"
@@ -544,7 +549,7 @@ def planner_skill_report(
     paths: list[str] = []
     for entry in stale:
         path = _copy_path(entry)
-        if path:
+        if path and path not in paths:  # codex and agy share a project folder
             paths.append(path)
     lines: list[str] = []
     if paths:
@@ -553,7 +558,7 @@ def planner_skill_report(
             line += f"; {ELSEWHERE_UPDATE}"
         lines.append(line)
     unknown_entries = [entry for entry in entries if entry.get("state") == "unknown"]
-    unknown_paths = [str(entry["path"]) for entry in unknown_entries if entry.get("path")]
+    unknown_paths = list(dict.fromkeys(str(entry["path"]) for entry in unknown_entries if entry.get("path")))
     if unknown_paths:
         denied = all(entry.get("probe") == "not_permitted" for entry in unknown_entries)
         why = "permission denied" if denied else "error"

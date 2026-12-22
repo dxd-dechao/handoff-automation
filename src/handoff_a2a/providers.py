@@ -10,6 +10,8 @@ the Executor's stored login rather than whatever the calling shell inherited:
 - codex: `codex debug models` renders the installed CLI's model catalog. It
   is a catalog, not proof of account entitlement; a rejected run is reported
   as a provider error.
+- agy: `agy models` lists the models this account can use as
+  `id<TAB>Display Name` lines; `agy login --status` exits 0 when signed in.
 - claude: the Claude CLI has no model enumeration. An explicit
   provider-native ID is accepted and labeled unverified.
 
@@ -28,26 +30,34 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
 
+from handoff_a2a.adapters.agy import child_environment as agy_environment
 from handoff_a2a.adapters.claude import child_environment as claude_environment
 from handoff_a2a.adapters.codex import child_environment as codex_environment
 from handoff_a2a.adapters.cursor import child_environment as cursor_environment
 
-PROVIDERS = ("claude", "codex", "cursor")
+PROVIDERS = ("claude", "codex", "cursor", "agy")
 BINARY_ENV = {
     "claude": "HANDOFF_CLAUDE_BIN",
     "codex": "HANDOFF_CODEX_BIN",
     "cursor": "HANDOFF_CURSOR_BIN",
+    "agy": "HANDOFF_AGY_BIN",
 }
-DEFAULT_BINARIES = {"claude": ("claude",), "codex": ("codex",), "cursor": ("cursor-agent", "agent")}
+DEFAULT_BINARIES = {"claude": ("claude",), "codex": ("codex",), "cursor": ("cursor-agent", "agent"), "agy": ("agy",)}
 REASONING_EFFORT_PROVIDERS = frozenset({"codex"})
-LOGIN_COMMANDS = {"claude": "claude /login", "codex": "codex login", "cursor": "cursor-agent login"}
+LOGIN_COMMANDS = {"claude": "claude /login", "codex": "codex login", "cursor": "cursor-agent login", "agy": "agy login"}
 DISCOVERY_TIMEOUT_S = 60.0
 
 _MODEL_LINE = re.compile(r"^(?P<id>[A-Za-z0-9][A-Za-z0-9._:/@+-]*)\s+-\s+(?P<name>.+?)\s*$")
 # Newer CLI (`grok`/`cursor-agent` 2026-12+): "  - grok-4.6" / "  * grok-4.7 (default)".
 _MODEL_BULLET = re.compile(r"^[-*]\s+(?P<id>[A-Za-z0-9][A-Za-z0-9._:/@+\[\]=,-]*)(?:\s+\([^)]*\))?\s*$")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff]")
-_ENVIRONMENTS = {"claude": claude_environment, "codex": codex_environment, "cursor": cursor_environment}
+_ENVIRONMENTS = {
+    "claude": claude_environment,
+    "codex": codex_environment,
+    "cursor": cursor_environment,
+    "agy": agy_environment,
+}
+_AGY_MODEL_LINE = re.compile(r"^(?P<id>[A-Za-z0-9][A-Za-z0-9._:/@+-]*)\t+(?P<name>.*?)\s*$")
 
 
 _NETWORK_MARKERS = (
@@ -218,6 +228,33 @@ def parse_cursor_models(text: str) -> tuple[ModelInfo, ...]:
     return tuple(models)
 
 
+def agy_auth(binary: str) -> str:
+    result = _run("agy", [binary, "login", "--status"])
+    text = _INVISIBLE.sub("", (result.stdout + "\n" + result.stderr)).strip()
+    if result.returncode != 0:
+        kind = failure_kind(text)
+        first = text.splitlines()[0] if text else "not signed in"
+        if kind == "network":
+            raise ProviderError(
+                f"could not reach Antigravity ({first}); check network or sandbox; this is not a login problem",
+                kind="network",
+            )
+        raise ProviderError(
+            f"Antigravity CLI is not signed in for the Executor ({first}); run `{LOGIN_COMMANDS['agy']}`",
+            kind="auth",
+        )
+    return text.splitlines()[0] if text else "signed in"
+
+
+def parse_agy_models(text: str) -> tuple[ModelInfo, ...]:
+    models: list[ModelInfo] = []
+    for raw in text.splitlines():
+        match = _AGY_MODEL_LINE.match(_INVISIBLE.sub("", raw).strip(" "))
+        if match:
+            models.append(ModelInfo(match.group("id"), match.group("name").strip()))
+    return tuple(models)
+
+
 def list_models(provider: str, binary: str | None = None) -> ModelList:
     binary = resolve_binary(provider, binary)
     version = cli_version(provider, binary)
@@ -233,6 +270,16 @@ def list_models(provider: str, binary: str | None = None) -> ModelList:
         if not models:
             raise ProviderError("cursor-agent models returned no model IDs; check the Cursor CLI version")
         return ModelList(provider, binary, version, True, "cursor-agent models (this account)", models)
+    if provider == "agy":
+        result = _run(provider, [binary, "models"])
+        models = parse_agy_models(result.stdout)
+        if result.returncode != 0 or not models:
+            text = (result.stdout + "\n" + result.stderr).strip()
+            first = text.splitlines()[0] if text else str(result.returncode)
+            kind = failure_kind(text)
+            hint = f"; run `{LOGIN_COMMANDS['agy']}`" if kind == "auth" else ""
+            raise ProviderError(f"agy models returned no model IDs ({first}){hint}", kind=kind)
+        return ModelList(provider, binary, version, True, "agy models (this account)", models)
     if provider == "codex":
         result = _run(provider, [binary, "debug", "models"])
         try:
@@ -283,7 +330,11 @@ def validate_model(
         if provider not in REASONING_EFFORT_PROVIDERS:
             raise ProviderError(
                 f"--reasoning-effort is not supported for {provider}"
-                + ("; Cursor model IDs carry their own effort (e.g. a -high variant)" if provider == "cursor" else "")
+                + (
+                    "; Cursor and Antigravity model IDs carry their own effort (e.g. a -high variant)"
+                    if provider in ("cursor", "agy")
+                    else ""
+                )
             )
         if not reasoning_effort.strip() or any(ord(ch) < 32 for ch in reasoning_effort):
             raise ProviderError("--reasoning-effort must be a non-empty word")
@@ -291,6 +342,8 @@ def validate_model(
     if provider == "cursor":
         resolved = resolve_binary(provider, binary)
         cursor_auth(resolved)
+    if provider == "agy":
+        agy_auth(resolve_binary(provider, binary))
     listing = list_models(provider, binary)
     base = model.split("[", 1)[0]
     if listing.available:

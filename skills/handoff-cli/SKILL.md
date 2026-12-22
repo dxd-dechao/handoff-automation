@@ -8,8 +8,8 @@ description: >
   provider, switch the run mode (drive or watch), cancel or resume a run; or
   says "plan in the handoff", "QA the handoff", "drive the handoff",
   "handoff status", $handoff-cli or /handoff-cli. Works from Cursor, Codex,
-  or Claude Code as the Planner. Never calls Claude, Codex, Cursor, or A2A
-  directly.
+  Claude Code, or Antigravity (agy) as the Planner. Never calls Claude, Codex,
+  Cursor, Antigravity, or A2A directly.
 ---
 
 # handoff-cli
@@ -41,17 +41,17 @@ on `PATH` or `<checkout>/bin/handoff`. Keep `HANDOFF_*`. Quote paths.
    Ask only for what is missing. A managed repo with `mode: null` gets only
    the run-mode question.
 2. **Discover options:** `handoff models "<repo>" --provider <p> --json` for
-   claude, codex, and cursor. Only an `error` means that CLI is missing or
+   claude, codex, cursor, and agy. Only an `error` means that CLI is missing or
    not logged in (`models_listed: false` just means it cannot list models,
    as for Claude); say which ones are ready.
 3. **Ask every open question in one round.** Use the host's structured
    question tool (Cursor `AskQuestion`) when available, otherwise a short
    numbered list:
    - **Transport:** "Use managed A2A (recommended)? Yes/No", with Yes
-     preselected. One sentence: A2A allows a Claude/Codex/Cursor Executor,
+     preselected. One sentence: A2A allows a Claude/Codex/Cursor/Antigravity Executor,
      model switching, a saved run mode, and resumable runs; it needs
      Python/uv and a local service.
-   - **Executor provider:** claude, codex, or cursor.
+   - **Executor provider:** claude, codex, cursor, or agy (Antigravity).
    - **Executor model:** the real IDs from `models --json`. Claude cannot
      list models: ask for an explicit provider-native ID.
    - **Reasoning effort:** only for codex, optional.
@@ -192,7 +192,7 @@ launch a worker from a status request.
 - Install this skill only where the human asked (`handoff skill install`;
   `--user` only on request). Do not edit skillshare or other agent config.
 
-## Cursor as Planner
+## Cursor or Antigravity (agy) as Planner
 
 Editor: Agent mode (Plan and Ask cannot write the DRAFT) and `/handoff-cli`.
-CLI: `handoff planner "<repo>" --provider cursor --model "<id>"`, then `/handoff-cli`.
+CLI: `handoff planner "<repo>" --provider <cursor|agy> --model "<id>"`, then `/handoff-cli`.

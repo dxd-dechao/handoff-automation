@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from a2a_harness import (
+    DISPLAY_NAMES,
     PROVIDERS,
     free_port,
     RunningServer,
@@ -198,7 +199,7 @@ def test_approve_execute_correction_and_dirty_refusals(tmp_path: Path, provider:
             assert "test-token" not in body
             manifest = json.loads(body)
             assert manifest["workflow_id"] == workflow_id
-            assert manifest["endpoint_name"].lower().endswith(f"{provider} executor")
+            assert manifest["endpoint_name"].endswith(f"{DISPLAY_NAMES[provider]} Executor")
         assert len({json.loads(m.read_text())["task_id"] for m in manifests}) == 2
     assert (repo / "AUTH_PROBE").read_text() == ""
 

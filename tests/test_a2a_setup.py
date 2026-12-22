@@ -47,7 +47,7 @@ def test_noninteractive_bare_init_prints_the_command_and_changes_nothing(tmp_pat
     before = sorted(p.name for p in repo.iterdir())
     result = handoff(env, "init", str(repo))
     assert result.returncode == 2
-    assert "--transport a2a --executor <claude|codex|cursor> --model" in result.stderr
+    assert "--transport a2a --executor <claude|codex|cursor|agy> --model" in result.stderr
     assert "--transport legacy" in result.stderr
     assert "nothing was changed" in result.stderr
     assert sorted(p.name for p in repo.iterdir()) == before

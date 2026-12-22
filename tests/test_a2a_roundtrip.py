@@ -77,6 +77,9 @@ async def test_roundtrip_success_and_correction(
             elif provider == "codex":
                 assert result["cost_usd"] is None  # Codex reports no price
                 assert result["usage"]["cache_creation_input_tokens"] is None
+            elif provider == "agy":
+                assert result["cost_usd"] is None  # Antigravity reports no price
+                assert result["usage"]["cache_creation_input_tokens"] is None
             else:
                 assert result["cost_usd"] is None  # Cursor reports no price
                 assert result["usage"]["cache_creation_input_tokens"] == 0
@@ -98,6 +101,7 @@ async def test_roundtrip_success_and_correction(
                 "claude": ("ANTHROPIC_", "CLAUDE"),
                 "codex": ("OPENAI_", "CODEX_", "ANTHROPIC_"),
                 "cursor": ("CURSOR_", "OPENAI_", "CODEX_", "ANTHROPIC_"),
+                "agy": ("AGY_", "GEMINI_", "CURSOR_", "OPENAI_", "CODEX_", "ANTHROPIC_"),
             }[provider]
             assert not [name for name in leaked if name.startswith(own)]
 

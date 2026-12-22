@@ -4,7 +4,7 @@ Run a coding task with two AI agents: a **Planner** that writes the plan and
 reviews the result, and an **Executor** that implements it. You approve the
 plan and decide when to merge.
 
-The Executor can be Claude Code, Codex, or Cursor CLI. The Planner is any of
+The Executor can be Claude Code, Codex, Cursor CLI, or the Antigravity CLI (`agy`). The Planner is any of
 those hosts, with its own model. After a one-time setup you talk only to the
 Planner; it runs the `handoff` CLI for you.
 
@@ -58,11 +58,12 @@ login is missing)
 | Claude Code | `claude` | `claude /login` |
 | Codex | `codex` | `codex login` |
 | Cursor | `cursor-agent` | `cursor-agent login` |
+| Antigravity | `agy` | `agy login` |
 
 **3. Give your Planner the skill**
 
 ```sh
-handoff skill install "/path/to/project" --host claude   # or cursor, codex; --user for all repos
+handoff skill install "/path/to/project" --host claude   # or cursor, codex, agy; --user for all repos
 ```
 
 If another tool (for example skillshare) installed the skill, re-sync it

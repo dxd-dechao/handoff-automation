@@ -36,6 +36,7 @@ from typing import Any, Iterator
 
 from handoff_a2a.client import write_json_atomic
 from handoff_a2a.config import MANAGED_SCHEMA, RUN_MODES, ConfigError, load_config
+from handoff_a2a.adapters.agy import RULE_EXCLUDE_PATTERN as AGY_RULE_EXCLUDE_PATTERN
 from handoff_a2a.adapters.cursor import RULE_EXCLUDE_PATTERN
 from handoff_a2a.providers import (
     LOGIN_COMMANDS,
@@ -77,7 +78,9 @@ BASE_EXCLUDES = (
     ".claude/settings.local.json",
     CONFIG_NAME,
     RULE_EXCLUDE_PATTERN,
+    AGY_RULE_EXCLUDE_PATTERN,
 )
+PLANNER_LABELS = {"agy": "Antigravity"}
 DEFAULT_TIMEOUTS = {"request_timeout_s": 30, "wait_timeout_s": 180, "poll_interval_s": 1}
 
 
@@ -531,7 +534,7 @@ def _require_choice(opts: SetupOptions) -> None:
         raise SetupError(
             "choose an Executor provider and model: "
             f'handoff init {_q(opts.repo)} --transport a2a --executor <{"|".join(PROVIDERS)}> '
-            '--model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude>]',
+            '--model "<model-id>" [--mode <drive|watch>] [--planner <cursor|codex|claude|agy>]',
             exit_code=2,
         )
 
@@ -739,7 +742,7 @@ def _next_steps(paths: ManagedPaths, provider: str, planner: str | None, report:
         lines = []
         for host in hosts:
             notice = stale_available_notice(paths.repo, host)
-            if notice:
+            if notice and notice not in lines:  # codex and agy share a project folder
                 lines.append(notice)
         return lines
 
@@ -749,7 +752,7 @@ def _next_steps(paths: ManagedPaths, provider: str, planner: str | None, report:
 
     if planner:
         report.next_steps.append(
-            f"in your {planner.capitalize()} Planner chat: /handoff-cli plan <task> in the handoff "
+            f"in your {PLANNER_LABELS.get(planner, planner.capitalize())} Planner chat: /handoff-cli plan <task> in the handoff "
             "(the skill writes a DRAFT, waits for your approval, then runs the CLI)"
         )
         report.next_steps.extend(stale_lines((planner,)))
@@ -764,7 +767,7 @@ def _next_steps(paths: ManagedPaths, provider: str, planner: str | None, report:
             report.next_steps.extend(stale_lines(PLANNER_HOSTS))
         else:
             report.next_steps.append(
-                f"make the Planner skill available: handoff skill install {q} --host <cursor|codex|claude>, "
+                f"make the Planner skill available: handoff skill install {q} --host <cursor|codex|claude|agy>, "
                 "then in the Planner chat: /handoff-cli plan <task> in the handoff"
             )
         report.next_steps.extend(unknown_lines(PLANNER_HOSTS))
