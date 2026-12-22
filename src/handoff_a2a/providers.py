@@ -44,6 +44,8 @@ LOGIN_COMMANDS = {"claude": "claude /login", "codex": "codex login", "cursor": "
 DISCOVERY_TIMEOUT_S = 60.0
 
 _MODEL_LINE = re.compile(r"^(?P<id>[A-Za-z0-9][A-Za-z0-9._:/@+-]*)\s+-\s+(?P<name>.+?)\s*$")
+# Newer CLI (`grok`/`cursor-agent` 2026-12+): "  - grok-4.6" / "  * grok-4.7 (default)".
+_MODEL_BULLET = re.compile(r"^[-*]\s+(?P<id>[A-Za-z0-9][A-Za-z0-9._:/@+\[\]=,-]*)(?:\s+\([^)]*\))?\s*$")
 _INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff]")
 _ENVIRONMENTS = {"claude": claude_environment, "codex": codex_environment, "cursor": cursor_environment}
 
@@ -209,6 +211,10 @@ def parse_cursor_models(text: str) -> tuple[ModelInfo, ...]:
             for suffix in (" (current, default)", " (default)", " (current)"):
                 name = name.replace(suffix, "")
             models.append(ModelInfo(match.group("id"), name.strip()))
+            continue
+        bullet = _MODEL_BULLET.match(line)
+        if bullet:
+            models.append(ModelInfo(bullet.group("id"), bullet.group("id")))
     return tuple(models)
 
 
