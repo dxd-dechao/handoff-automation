@@ -399,6 +399,8 @@ def test_template_preamble_is_slim_and_outside_the_hashes() -> None:
     assert "Planner" in text and "Executor" in text
     assert "### Executor rules" in text
     assert "### Status values" in text
+    assert "never use screencapture or control desktop apps" in text
+    assert "record the check as not run and leave it for QA" in text
     assert "Leave every other byte of Current Task and QA Feedback unchanged" in text
     for banned in ("## Protocol", "### Drive mode", "### Rules for PLANNER", "### Rules for EXECUTOR"):
         assert banned not in text

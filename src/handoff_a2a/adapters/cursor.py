@@ -85,6 +85,14 @@ DENY_RULES = (
     "Shell(*/claude)",
     "Shell(codex)",
     "Shell(*/codex)",
+    # Screen capture and desktop app control raise macOS privacy prompts on the
+    # operator's machine. Best effort: a script can still call these.
+    "Shell(screencapture)",
+    "Shell(*/screencapture)",
+    "Shell(osascript)",
+    "Shell(*/osascript)",
+    "Shell(open)",
+    "Shell(*/open)",
     "Write(.git/config)",
     "Write(.git/hooks/**)",
     # The workflow's own state: the local service token, server/run state,

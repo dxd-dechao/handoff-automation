@@ -192,6 +192,9 @@ def test_delivery_rule_is_collision_safe_excluded_and_removed(tmp_path: Path) ->
     assert "do not run the `handoff`" in body
     config = json.loads((Path(prep.env["CURSOR_CONFIG_DIR"]) / "cli-config.json").read_text())
     assert set(DENY_RULES) <= set(config["permissions"]["deny"])
+    for command in ("screencapture", "osascript", "open"):
+        assert f"Shell({command})" in config["permissions"]["deny"]
+        assert f"Shell(*/{command})" in config["permissions"]["deny"]
     for rule in ("Read(.handoff-logs/credentials/**)", "Write(.handoff-logs/**)", "Write(.handoff-config.json)"):
         assert rule in config["permissions"]["deny"]
     exclude = git(repo, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").stdout.strip()
