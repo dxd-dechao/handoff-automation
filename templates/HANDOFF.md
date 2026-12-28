@@ -15,6 +15,7 @@ does QA. On A2A, write QA Feedback with `handoff qa`. **Executor** is a headless
 - **Implement directly.** Do not invoke the `handoff-cli` skill, the `handoff` CLI, or another agent.
 - **Stay in scope.** Implement exactly what `Current Task` asks. If the plan is wrong or blocked, stop and record the problem in `Execution Notes` under "Questions / blockers" instead of improvising a different design.
 - **Run the acceptance checks yourself** (tests, lint, type checks listed in the plan) before marking `READY FOR QA`, and report actual results.
+- **Use only headless Playwright for browser checks and screenshots;** never use screencapture or control desktop apps. If the browser cannot start, record the check as not run and leave it for QA.
 - **Keep Execution Notes to what the diff can't show:** decisions made between ambiguous options, deviations from the plan (with reasons), anything deliberately skipped, and open questions. Do not paraphrase the diff.
 - On a fix loop, address only `QA Feedback` items; note anything you dispute rather than silently ignoring it.
 - Do not read `HANDOFF-ARCHIVE.md`; it is history, not instructions.
